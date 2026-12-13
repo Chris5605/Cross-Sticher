@@ -1,0 +1,472 @@
+const dmcPalette = [
+  ["Blanc", "White", "#FFFFFF"], ["Ecru", "Ecru", "#F2E8D5"],
+  ["310", "Black", "#1E1E1E"], ["3371", "Black Brown", "#4A342A"],
+  ["3021", "Very Dark Brown Gray", "#4B4A44"], ["413", "Dark Pewter Gray", "#696969"],
+  ["414", "Dark Steel Gray", "#858585"], ["415", "Pearl Gray", "#B5B5B5"],
+  ["648", "Light Beaver Gray", "#BCBAB4"], ["762", "Very Light Pearl Gray", "#ECECEC"],
+  ["3721", "Dark Antique Mauve", "#7C5355"], ["3687", "Mauve", "#C64F68"],
+  ["3801", "Very Dark Melon", "#DB6571"], ["351", "Coral", "#E77B72"],
+  ["352", "Light Coral", "#F2A4A1"], ["3716", "Very Light Melon", "#F7D6D6"],
+  ["400", "Dark Mahogany", "#8E4A32"], ["3772", "Very Light Desert Sand", "#D9C4A8"],
+  ["3046", "Medium Yellow Beige", "#B69B6A"], ["676", "Light Old Gold", "#E8C56A"],
+  ["744", "Pale Yellow", "#FFECA0"], ["445", "Light Lemon", "#FFF65C"],
+  ["307", "Lemon", "#F7E04A"], ["834", "Very Light Golden Olive", "#DFDC75"],
+  ["580", "Dark Moss Green", "#6F7431"], ["581", "Moss Green", "#A2A25A"],
+  ["704", "Bright Chartreuse", "#AACC44"], ["703", "Chartreuse", "#87BC31"],
+  ["3346", "Hunter Green", "#3F6B45"], ["3345", "Dark Hunter Green", "#2D5740"],
+  ["955", "Light Nile Green", "#A9D6A7"], ["955", "Nile Green", "#78B88A"],
+  ["958", "Dark Seafoam Green", "#4E9C79"], ["964", "Light Seafoam Green", "#BDE0C8"],
+  ["3761", "Light Sky Blue", "#AEC7CF"], ["519", "Sky Blue", "#91AFC1"],
+  ["799", "Medium Delft Blue", "#677EB2"], ["797", "Royal Blue", "#394E8B"],
+  ["820", "Very Dark Royal Blue", "#24366F"], ["813", "Light Blue", "#A3C3D5"],
+  ["3843", "Dark Electric Blue", "#2384A3"], ["3755", "Baby Blue", "#93B6D1"],
+  ["3747", "Very Light Blue Violet", "#CDD7E5"], ["341", "Light Blue Violet", "#A9A0C8"],
+  ["333", "Very Dark Blue Violet", "#4B3C78"], ["327", "Dark Violet", "#674281"],
+  ["552", "Medium Violet", "#9C72A5"], ["3608", "Very Light Plum", "#D3A3C5"],
+  ["3806", "Dark Cyclamen Pink", "#C95C8A"], ["3803", "Dark Mauve", "#864A70"],
+  ["3607", "Light Plum", "#C69CB8"], ["225", "Ultra Very Light Shell Pink", "#F2DBDD"],
+  ["761", "Light Salmon", "#F7BCA9"], ["956", "Geranium", "#E96579"],
+  ["606", "Bright Orange Red", "#F11F20"], ["740", "Tangerine", "#F7A15A"],
+  ["977", "Light Rust", "#C37A3D"], ["801", "Dark Coffee Brown", "#533F2E"],
+  ["938", "Ultra Dark Coffee Brown", "#3A2A20"], ["898", "Very Dark Coffee Brown", "#5D4032"],
+  ["3866", "Ultra Very Light Mocha", "#EFE2D1"], ["3827", "Pale Apricot", "#F9CCB7"],
+  ["760", "Salmon", "#F58D79"], ["718", "Plum", "#A04B78"]
+].map(([code, name, hex]) => ({ code, name, hex, rgb: hexToRgb(hex) }));
+
+const genericPalette = [
+  ["Snow", "#fffdfa"], ["Charcoal", "#35363a"], ["Slate", "#686a6e"],
+  ["Stone", "#9b9b96"], ["Silver", "#c9c9c4"], ["Black", "#171717"],
+  ["Scarlet", "#b83a3a"], ["Coral", "#e66a5a"], ["Rose", "#d78a94"],
+  ["Blush", "#efc1c2"], ["Terracotta", "#a85c45"], ["Amber", "#d69a3a"],
+  ["Gold", "#e8c452"], ["Butter", "#f5dda0"], ["Cream", "#f3e8cb"],
+  ["Olive", "#777a43"], ["Moss", "#858958"], ["Sage", "#9ba58d"],
+  ["Forest", "#3f6548"], ["Green", "#668b64"], ["Mint", "#a9c9ae"],
+  ["Seafoam", "#82b5a1"], ["Navy", "#2f416e"], ["Denim", "#536f96"],
+  ["Sky", "#91aec3"], ["Ice", "#bccfd8"], ["Teal", "#347c82"],
+  ["Aqua", "#73adb1"], ["Purple", "#665183"], ["Lavender", "#a79ab7"],
+  ["Plum", "#844c75"], ["Pink", "#c77a9a"], ["Brown", "#71503b"],
+  ["Tan", "#b79a79"], ["Mocha", "#9a7d62"], ["Ivory", "#eee5d2"]
+].map(([name, hex]) => ({ code: "GEN", name, hex, rgb: hexToRgb(hex) }));
+
+const symbols = ["×", "●", "■", "▲", "◆", "★", "○", "□", "△", "◇", "✚", "✦", "♥", "✿", "⬟", "⬢", "+", "!", "?", "#", "@", "%", "&", "/", "=", "-", "~", ":", ";", ">", "<"];
+const els = {};
+
+document.addEventListener("DOMContentLoaded", () => {
+  [
+    "imageInput", "uploadArea", "fileInfo", "sourceThumbnail", "fileName", "fileSize",
+    "removeImage", "widthInput", "heightInput", "widthRange", "widthOutput",
+    "keepRatio", "colorCount", "colorOutput", "generateButton", "emptyState",
+    "canvasWrap", "patternCanvas", "patternTitle", "gridToggle", "symbolsToggle",
+    "zoomOut", "zoomIn", "zoomOutput", "sizeStat", "colorStat", "stitchStat",
+    "legendCount", "legendList", "downloadButton", "printButton", "previewStage"
+  ].forEach(id => els[id] = document.getElementById(id));
+
+  let sourceImage = null;
+  let sourceRatio = 1;
+  let patternData = null;
+  let zoom = 100;
+  let showGrid = true;
+  let showSymbols = true;
+
+  els.imageInput.addEventListener("change", event => loadImage(event.target.files[0]));
+  els.removeImage.addEventListener("click", () => {
+    sourceImage = null;
+    patternData = null;
+    els.imageInput.value = "";
+    els.uploadArea.hidden = false;
+    els.fileInfo.hidden = true;
+    els.emptyState.hidden = false;
+    els.canvasWrap.hidden = true;
+    els.generateButton.disabled = true;
+    els.previewStage.classList.remove("has-pattern");
+    els.previewStage.scrollTo({ left: 0, top: 0 });
+    els.sizeStat.textContent = "— × —";
+    els.colorStat.textContent = "—";
+    els.stitchStat.textContent = "—";
+    els.legendCount.textContent = "0 colors";
+    els.legendList.innerHTML = `
+      <div class="legend-empty">
+        <span>◆</span>
+        <p>Your floss list will appear here.</p>
+      </div>`;
+  });
+
+  els.widthInput.addEventListener("input", () => {
+    const width = clamp(Number(els.widthInput.value), 10, 250);
+    els.widthRange.value = width;
+    els.widthOutput.value = width;
+    els.widthOutput.textContent = width;
+    if (els.keepRatio.checked && sourceRatio) els.heightInput.value = clamp(Math.round(width / sourceRatio), 10, 250);
+  });
+  els.widthRange.addEventListener("input", () => {
+    const width = Number(els.widthRange.value);
+    els.widthInput.value = width;
+    els.widthOutput.value = width;
+    els.widthOutput.textContent = width;
+    if (els.keepRatio.checked && sourceRatio) els.heightInput.value = clamp(Math.round(width / sourceRatio), 10, 250);
+  });
+  els.heightInput.addEventListener("input", () => {
+    if (els.keepRatio.checked && sourceRatio) els.widthInput.value = clamp(Math.round(Number(els.heightInput.value) * sourceRatio), 10, 250);
+  });
+  els.colorCount.addEventListener("input", () => {
+    els.colorOutput.value = els.colorCount.value;
+    els.colorOutput.textContent = els.colorCount.value;
+  });
+  els.generateButton.addEventListener("click", generatePattern);
+
+  els.gridToggle.addEventListener("click", () => {
+    showGrid = !showGrid;
+    els.gridToggle.classList.toggle("active", showGrid);
+    els.gridToggle.setAttribute("aria-pressed", showGrid);
+    if (patternData) drawPattern(patternData, zoom, showGrid, showSymbols);
+  });
+  els.symbolsToggle.addEventListener("click", () => {
+    showSymbols = !showSymbols;
+    els.symbolsToggle.classList.toggle("active", showSymbols);
+    els.symbolsToggle.setAttribute("aria-pressed", showSymbols);
+    if (patternData) drawPattern(patternData, zoom, showGrid, showSymbols);
+  });
+  els.zoomIn.addEventListener("click", () => setZoom(zoom + 25));
+  els.zoomOut.addEventListener("click", () => setZoom(zoom - 25));
+  setupPreviewNavigation();
+  els.downloadButton.addEventListener("click", () => {
+    if (!patternData) return;
+    const link = document.createElement("a");
+    link.download = "cross-stitch-pattern.png";
+    link.href = els.patternCanvas.toDataURL("image/png");
+    link.click();
+  });
+  els.printButton.addEventListener("click", () => window.print());
+
+  function loadImage(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = event => {
+      const image = new Image();
+      image.onload = () => {
+        sourceImage = image;
+        sourceRatio = image.naturalWidth / image.naturalHeight;
+        els.sourceThumbnail.src = event.target.result;
+        els.fileName.textContent = file.name;
+        els.fileSize.textContent = formatBytes(file.size);
+        els.uploadArea.hidden = true;
+        els.fileInfo.hidden = false;
+        els.generateButton.disabled = false;
+        els.patternTitle.textContent = file.name.replace(/\.[^.]+$/, "") || "Untitled pattern";
+        const width = clamp(Number(els.widthInput.value), 10, 250);
+        els.heightInput.value = clamp(Math.round(width / sourceRatio), 10, 250);
+      };
+      image.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function generatePattern() {
+    if (!sourceImage) return;
+    const width = clamp(Number(els.widthInput.value), 10, 250);
+    const height = clamp(Number(els.heightInput.value), 10, 250);
+    const colorCount = Number(els.colorCount.value);
+    const paletteMode = document.querySelector('input[name="palette"]:checked').value;
+    const pixels = samplePixels(sourceImage, width, height);
+    const palette = paletteMode === "dmc" ? dmcPalette : genericPalette;
+    const result = quantizePixels(pixels, width, height, colorCount, palette, paletteMode === "dmc");
+
+    patternData = result;
+    els.emptyState.hidden = true;
+    els.canvasWrap.hidden = false;
+    els.previewStage.classList.add("has-pattern");
+    els.sizeStat.textContent = `${width} × ${height}`;
+    els.colorStat.textContent = result.colors.length;
+    els.stitchStat.textContent = (width * height).toLocaleString();
+    drawPattern(result, zoom, showGrid, showSymbols);
+    renderLegend(result);
+    els.previewStage.scrollTo({ left: 0, top: 0 });
+    els.previewStage.focus({ preventScroll: true });
+  }
+
+  function setZoom(next) {
+    zoom = clamp(next, 50, 200);
+    els.zoomOutput.value = `${zoom}%`;
+    els.zoomOutput.textContent = `${zoom}%`;
+    if (patternData) drawPattern(patternData, zoom, showGrid, showSymbols);
+  }
+
+  function setupPreviewNavigation() {
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let startScrollLeft = 0;
+    let startScrollTop = 0;
+
+    els.previewStage.addEventListener("keydown", event => {
+      const direction = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1]
+      }[event.key];
+
+      if (!direction) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 120 : 40;
+      els.previewStage.scrollBy({
+        left: direction[0] * step,
+        top: direction[1] * step,
+        behavior: "smooth"
+      });
+    });
+
+    els.previewStage.addEventListener("pointerdown", event => {
+      if (!patternData || event.button !== 0) return;
+      dragging = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      startScrollLeft = els.previewStage.scrollLeft;
+      startScrollTop = els.previewStage.scrollTop;
+      els.previewStage.classList.add("is-dragging");
+      els.previewStage.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+
+    els.previewStage.addEventListener("pointermove", event => {
+      if (!dragging) return;
+      els.previewStage.scrollLeft = startScrollLeft - (event.clientX - startX);
+      els.previewStage.scrollTop = startScrollTop - (event.clientY - startY);
+    });
+
+    const stopDragging = event => {
+      if (!dragging) return;
+      dragging = false;
+      els.previewStage.classList.remove("is-dragging");
+      if (els.previewStage.hasPointerCapture(event.pointerId)) {
+        els.previewStage.releasePointerCapture(event.pointerId);
+      }
+    };
+    els.previewStage.addEventListener("pointerup", stopDragging);
+    els.previewStage.addEventListener("pointercancel", stopDragging);
+  }
+});
+
+function hexToRgb(hex) {
+  const value = parseInt(hex.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function samplePixels(image, width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(image, 0, 0, width, height);
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const pixels = [];
+  for (let i = 0; i < data.length; i += 4) pixels.push([data[i], data[i + 1], data[i + 2]]);
+  return pixels;
+}
+
+function quantizePixels(pixels, width, height, count, palette, mapToPalette) {
+  let centers = seededCenters(pixels, count);
+  for (let pass = 0; pass < 8; pass++) {
+    const sums = centers.map(() => [0, 0, 0, 0]);
+    for (const pixel of pixels) {
+      const index = nearestIndex(pixel, centers);
+      const sum = sums[index];
+      sum[0] += pixel[0]; sum[1] += pixel[1]; sum[2] += pixel[2]; sum[3]++;
+    }
+    centers = centers.map((center, index) => {
+      const sum = sums[index];
+      return sum[3] ? [sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]] : center;
+    });
+  }
+
+  let selected;
+  if (mapToPalette) {
+    const mapped = [];
+    const seen = new Set();
+    for (const center of centers) {
+      const match = palette[nearestIndex(center, palette.map(color => color.rgb))];
+      const key = match.code + match.hex;
+      if (!seen.has(key)) {
+        seen.add(key);
+        mapped.push(match);
+      }
+    }
+    if (mapped.length < count) {
+      const used = new Set(mapped.map(color => color.code + color.hex));
+      const extras = palette.filter(color => !used.has(color.code + color.hex));
+      for (const extra of extras) {
+        if (mapped.length >= count) break;
+        mapped.push(extra);
+      }
+    }
+    selected = mapped.slice(0, count);
+  } else {
+    selected = centers.slice(0, count).map((center, index) => ({
+      code: `C${index + 1}`,
+      name: `Color ${index + 1}`,
+      hex: rgbToHex(center),
+      rgb: center
+    }));
+  }
+
+  const grid = pixels.map(pixel => nearestIndex(pixel, selected.map(color => color.rgb)));
+  const counts = Array(selected.length).fill(0);
+  grid.forEach(index => counts[index]++);
+  const used = counts.map((countValue, index) => ({ index, countValue })).filter(item => item.countValue > 0);
+  const remap = new Map();
+  used.forEach((item, newIndex) => remap.set(item.index, newIndex));
+  const compactColors = used.map(item => ({
+    ...selected[item.index],
+    count: item.countValue,
+    symbol: symbols[used.indexOf(item)]
+  }));
+  const compactGrid = grid.map(index => remap.has(index) ? remap.get(index) : 0);
+  return { width, height, colors: compactColors, grid: compactGrid };
+}
+
+function seededCenters(pixels, count) {
+  const step = Math.max(1, Math.floor(pixels.length / 400));
+  const candidates = [];
+  for (let i = 0; i < pixels.length; i += step) candidates.push(pixels[i]);
+  const result = [];
+  if (!candidates.length) return [[255, 255, 255]];
+  result.push(candidates[Math.floor(Math.random() * candidates.length)]);
+  while (result.length < count) {
+    let farthest = candidates[0];
+    let farthestDistance = -1;
+    for (const candidate of candidates) {
+      const distance = Math.min(...result.map(center => colorDistance(candidate, center)));
+      if (distance > farthestDistance) {
+        farthestDistance = distance;
+        farthest = candidate;
+      }
+    }
+    result.push(farthest);
+  }
+  return result;
+}
+
+function nearestIndex(color, colors) {
+  let nearest = 0;
+  let nearestDistance = Infinity;
+  for (let i = 0; i < colors.length; i++) {
+    const distance = colorDistance(color, colors[i]);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearest = i;
+    }
+  }
+  return nearest;
+}
+
+function colorDistance(a, b) {
+  const dr = a[0] - b[0];
+  const dg = a[1] - b[1];
+  const db = a[2] - b[2];
+  return dr * dr + dg * dg + db * db;
+}
+
+function rgbToHex(rgb) {
+  return "#" + rgb.map(value => clamp(Math.round(value), 0, 255).toString(16).padStart(2, "0")).join("");
+}
+
+function drawPattern(pattern, zoomPercent, showGrid, showSymbols) {
+  const canvas = document.getElementById("patternCanvas");
+  const cell = Math.round(10 * zoomPercent / 100);
+  canvas.width = pattern.width * cell;
+  canvas.height = pattern.height * cell;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
+  for (let y = 0; y < pattern.height; y++) {
+    for (let x = 0; x < pattern.width; x++) {
+      const index = pattern.grid[y * pattern.width + x];
+      const color = pattern.colors[index];
+      ctx.fillStyle = color.hex;
+      ctx.fillRect(x * cell, y * cell, cell, cell);
+
+      if (showSymbols && cell >= 8) {
+        const luminance = (color.rgb[0] * 299 + color.rgb[1] * 587 + color.rgb[2] * 114) / 1000;
+        ctx.fillStyle = luminance < 150 ? "rgba(255,255,255,.92)" : "rgba(25,25,25,.78)";
+        ctx.font = `700 ${Math.max(6, Math.floor(cell * 0.68))}px DM Sans, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(color.symbol, x * cell + cell / 2, y * cell + cell / 2 + 0.5);
+      }
+    }
+  }
+
+  if (showGrid) {
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(45,45,45,.22)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= pattern.width; x++) {
+      ctx.moveTo(x * cell + 0.5, 0);
+      ctx.lineTo(x * cell + 0.5, canvas.height);
+    }
+    for (let y = 0; y <= pattern.height; y++) {
+      ctx.moveTo(0, y * cell + 0.5);
+      ctx.lineTo(canvas.width, y * cell + 0.5);
+    }
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(45,45,45,.7)";
+    ctx.lineWidth = 1.5;
+    for (let x = 0; x <= pattern.width; x += 10) {
+      ctx.moveTo(x * cell + 0.5, 0);
+      ctx.lineTo(x * cell + 0.5, canvas.height);
+    }
+    for (let y = 0; y <= pattern.height; y += 10) {
+      ctx.moveTo(0, y * cell + 0.5);
+      ctx.lineTo(canvas.width, y * cell + 0.5);
+    }
+    ctx.stroke();
+  }
+  document.getElementById("canvasWrap").style.width = `${canvas.width}px`;
+  document.getElementById("canvasWrap").style.height = `${canvas.height}px`;
+}
+
+function renderLegend(pattern) {
+  const legend = document.getElementById("legendList");
+  document.getElementById("legendCount").textContent = `${pattern.colors.length} ${pattern.colors.length === 1 ? "color" : "colors"}`;
+  legend.innerHTML = "";
+  pattern.colors
+    .map((color, index) => ({ color, index }))
+    .sort((a, b) => b.color.count - a.color.count)
+    .forEach(({ color }) => {
+      const luminance = (color.rgb[0] * 299 + color.rgb[1] * 587 + color.rgb[2] * 114) / 1000;
+      const item = document.createElement("div");
+      item.className = "legend-item";
+      item.innerHTML = `
+        <div class="legend-swatch" style="background:${color.hex};color:${luminance < 150 ? "#fff" : "#262626"}">
+          ${color.symbol}
+        </div>
+        <div class="legend-details">
+          <strong>${escapeHtml(color.name)}</strong>
+          <span>${color.code} · ${color.hex.toUpperCase()}</span>
+        </div>
+        <div class="legend-count">
+          <strong>${color.count.toLocaleString()}</strong>
+          <span>stitches</span>
+        </div>`;
+      legend.appendChild(item);
+    });
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+  })[character]);
+}

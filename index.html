@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cross Stitch Pattern Maker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✦</div>
+        <div>
+          <h1>Cross Stitcher</h1>
+          <p>Cross-stitch pattern maker</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="printButton" class="button button-secondary" type="button">Print / PDF</button>
+        <button id="downloadButton" class="button button-primary" type="button">Download PNG</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="control-panel">
+        <section class="panel-section">
+          <div class="section-heading">
+            <span class="step-number">1</span>
+            <h2>Source image</h2>
+          </div>
+          <label id="uploadArea" class="upload-area" for="imageInput">
+            <input id="imageInput" type="file" accept="image/*" />
+            <span class="upload-icon" aria-hidden="true">＋</span>
+            <strong>Choose an image</strong>
+            <small>PNG, JPG or WebP</small>
+          </label>
+          <div id="fileInfo" class="file-info" hidden>
+            <div class="thumbnail-wrap">
+              <img id="sourceThumbnail" alt="" />
+            </div>
+            <div class="file-details">
+              <strong id="fileName"></strong>
+              <span id="fileSize"></span>
+            </div>
+            <button id="removeImage" class="icon-button" type="button" aria-label="Remove image">×</button>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-heading">
+            <span class="step-number">2</span>
+            <h2>Pattern size</h2>
+          </div>
+          <div class="dimension-grid">
+            <label>
+              <span>Width</span>
+              <div class="unit-input">
+                <input id="widthInput" type="number" min="10" max="250" value="80" />
+                <small>stitches</small>
+              </div>
+            </label>
+            <span class="dimension-times" aria-hidden="true">×</span>
+            <label>
+              <span>Height</span>
+              <div class="unit-input">
+                <input id="heightInput" type="number" min="10" max="250" value="80" />
+                <small>stitches</small>
+              </div>
+            </label>
+          </div>
+          <label class="range-row" for="widthRange">
+            <span>Quick width</span>
+            <input id="widthRange" type="range" min="10" max="250" value="80" />
+            <output id="widthOutput">80</output>
+          </label>
+          <label class="check-row">
+            <input id="keepRatio" type="checkbox" checked />
+            <span>Keep original proportions</span>
+          </label>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-heading">
+            <span class="step-number">3</span>
+            <h2>Colors</h2>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="Palette type">
+            <label>
+              <input type="radio" name="palette" value="dmc" checked />
+              <span>DMC floss</span>
+            </label>
+            <label>
+              <input type="radio" name="palette" value="generic" />
+              <span>Generic</span>
+            </label>
+          </div>
+          <label class="range-row color-range" for="colorCount">
+            <span>Number of colors</span>
+            <input id="colorCount" type="range" min="2" max="30" value="12" />
+            <output id="colorOutput">12</output>
+          </label>
+        </section>
+
+        <button id="generateButton" class="button button-primary generate-button" type="button" disabled>
+          Generate pattern
+        </button>
+      </aside>
+
+      <section class="pattern-panel">
+        <div class="pattern-toolbar">
+          <div>
+            <p class="eyebrow">Pattern preview</p>
+            <h2 id="patternTitle">Your pattern</h2>
+          </div>
+          <div class="view-controls">
+            <button id="gridToggle" class="tool-button active" type="button" aria-pressed="true" title="Toggle stitch grid">
+              <span aria-hidden="true">▦</span>
+            </button>
+            <button id="symbolsToggle" class="tool-button active" type="button" aria-pressed="true" title="Toggle symbols">
+              <span aria-hidden="true">A</span>
+            </button>
+            <div class="zoom-control">
+              <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
+              <output id="zoomOutput">100%</output>
+              <button id="zoomIn" type="button" aria-label="Zoom in">＋</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="previewStage" class="preview-stage" tabindex="0" aria-label="Scrollable pattern preview">
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <h3>Start with an image</h3>
+            <p>Upload a photo or illustration to turn it into a stitch pattern.</p>
+          </div>
+          <div id="canvasWrap" class="canvas-wrap" hidden>
+            <canvas id="patternCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="pattern-footer">
+          <div class="status-stat">
+            <span>Size</span>
+            <strong id="sizeStat">— × —</strong>
+          </div>
+          <div class="status-stat">
+            <span>Colors</span>
+            <strong id="colorStat">—</strong>
+          </div>
+          <div class="status-stat">
+            <span>Total stitches</span>
+            <strong id="stitchStat">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <aside class="legend-panel">
+        <div class="legend-heading">
+          <p class="eyebrow">Thread guide</p>
+          <h2>Legend</h2>
+          <span id="legendCount" class="count-badge">0 colors</span>
+        </div>
+        <div id="legendList" class="legend-list">
+          <div class="legend-empty">
+            <span>◆</span>
+            <p>Your floss list will appear here.</p>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
