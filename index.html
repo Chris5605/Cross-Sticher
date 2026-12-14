@@ -103,6 +103,14 @@
             <input id="colorCount" type="range" min="2" max="30" value="12" />
             <output id="colorOutput">12</output>
           </label>
+          <button id="chooseOwnedColors" class="button button-secondary owned-colors-button" type="button">Choose my colors</button>
+          <label class="check-row">
+            <input id="useOwnedColors" type="checkbox" aria-describedby="ownedColorsSummary ownedColorsError" />
+            <span>Use only my colors</span>
+          </label>
+          <p id="ownedColorsSummary" class="owned-colors-summary" aria-live="polite"></p>
+          <p id="ownedColorsError" class="owned-colors-error" role="status"></p>
+          <p id="ownedColorsStorageError" class="owned-colors-error" role="status"></p>
         </section>
 
         <button id="generateButton" class="button button-primary generate-button" type="button" disabled>
@@ -176,6 +184,33 @@
         </div>
       </aside>
     </main>
+
+    <dialog id="ownedColorsDialog" class="crop-dialog owned-colors-dialog" aria-labelledby="ownedColorsTitle">
+      <div class="crop-dialog-content">
+        <div class="crop-dialog-heading">
+          <div>
+            <p class="eyebrow">Colors you have</p>
+            <h2 id="ownedColorsTitle">Choose my colors</h2>
+          </div>
+          <button id="closeOwnedColors" class="icon-button" type="button" aria-label="Close color selector">×</button>
+        </div>
+        <p id="ownedColorsInstructions" class="crop-instructions"></p>
+        <label class="owned-colors-search" for="ownedColorsSearch">Search by name, code, or hex</label>
+        <input id="ownedColorsSearch" class="owned-colors-search-input" type="search" />
+        <div class="owned-colors-tools">
+          <span id="ownedColorsSelectionCount" aria-live="polite"></span>
+          <button id="selectAllOwnedColors" class="button button-secondary" type="button">Select all</button>
+          <button id="clearOwnedColors" class="button button-secondary" type="button">Clear all</button>
+        </div>
+        <p class="owned-colors-hint">Select all and Clear all apply to the entire palette.</p>
+        <div id="ownedColorsList" class="owned-colors-list" role="group" aria-labelledby="ownedColorsTitle"></div>
+        <p id="ownedColorsNoResults" class="owned-colors-hint" hidden>No matching colors.</p>
+        <div class="crop-actions">
+          <button id="cancelOwnedColors" class="button button-secondary" type="button">Cancel</button>
+          <button id="saveOwnedColors" class="button button-primary" type="button">Save colors</button>
+        </div>
+      </div>
+    </dialog>
 
     <dialog id="cropDialog" class="crop-dialog" aria-labelledby="cropTitle">
       <div class="crop-dialog-content">

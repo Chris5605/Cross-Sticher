@@ -15,6 +15,9 @@
 - Preserve custom stitch height when applying a crop with original proportions disabled.
 - Add keyboard resizing for crop handles and a focusable arrow-key control for moving the selection.
 - Documented the mobile layout and preview gestures in the README.
+- Split printed patterns into numbered pages at a readable stitch size, with row and column ranges and the thread legend afterward.
+- Added searchable owned-color selection for DMC and generic palettes, with optional restricted generation and browser-local persistence.
+- Made palette selection keyboard accessible and reported empty selections and browser storage errors.
 
 ### Verification
 
@@ -28,3 +31,6 @@
 - Tested vertical arrow-key panning and wheel zoom in the browser; confirmed regular scrolling continues to pan.
 - Verified the mobile layout at 375px with no horizontal overflow and confirmed the desktop layout remains three columns at 1280px.
 - Simulated pinch zoom in the browser and confirmed the zoom controls remain functional.
+- Checked pattern tile coverage at page boundaries and at 250 × 250 stitches; verified Letter and A4 PDF page sizes, clipping, and legend pagination.
+- Tested owned-color selection, cancellation, palette switching, single-color and empty selections, color-count limits, persistence, and storage errors.
+- Confirmed unrestricted generic generation and PDF export still work, and inspected the color selector on desktop and mobile.
