@@ -198,6 +198,27 @@ document.addEventListener("DOMContentLoaded", () => {
     let startScrollLeft = 0;
     let startScrollTop = 0;
 
+    els.previewStage.addEventListener("wheel", event => {
+      if (!patternData || (!event.ctrlKey && !event.metaKey)) return;
+      event.preventDefault();
+
+      const previousZoom = zoom;
+      const nextZoom = clamp(zoom + (event.deltaY < 0 ? 25 : -25), 50, 200);
+      if (nextZoom === previousZoom) return;
+
+      const oldBounds = els.canvasWrap.getBoundingClientRect();
+      const scale = Math.round(10 * nextZoom / 100) / Math.round(10 * previousZoom / 100);
+      setZoom(nextZoom);
+
+      requestAnimationFrame(() => {
+        const newBounds = els.canvasWrap.getBoundingClientRect();
+        const targetLeft = event.clientX - (event.clientX - oldBounds.left) * scale;
+        const targetTop = event.clientY - (event.clientY - oldBounds.top) * scale;
+        els.previewStage.scrollLeft += newBounds.left - targetLeft;
+        els.previewStage.scrollTop += newBounds.top - targetTop;
+      });
+    }, { passive: false });
+
     els.previewStage.addEventListener("keydown", event => {
       const direction = {
         ArrowLeft: [-1, 0],
@@ -219,6 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
     els.previewStage.addEventListener("pointerdown", event => {
       if (!patternData || event.button !== 0) return;
       dragging = true;
+      els.previewStage.focus({ preventScroll: true });
       startX = event.clientX;
       startY = event.clientY;
       startScrollLeft = els.previewStage.scrollLeft;

@@ -64,7 +64,9 @@ button { cursor: pointer; }
 
 .workspace {
   height: calc(100vh - 76px);
+  min-height: 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: 278px minmax(480px, 1fr) 264px;
   overflow: hidden;
 }
@@ -161,7 +163,13 @@ button { cursor: pointer; }
 .color-range { grid-template-columns: 100px 1fr 28px; }
 .generate-button { width: calc(100% - 44px); margin: 18px 22px; }
 
-.pattern-panel { min-width: 0; display: grid; grid-template-rows: 74px 1fr 62px; background: #f5f4ef; }
+.pattern-panel {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 74px minmax(0, 1fr) 62px;
+  background: #f5f4ef;
+}
 .pattern-toolbar {
   display: flex;
   align-items: center;
