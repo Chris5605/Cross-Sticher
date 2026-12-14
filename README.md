@@ -4,6 +4,6 @@ A browser-based cross-stitch pattern generator for uploading an image, choosing 
 
 Open `index.html` in a browser to use the app. It runs entirely locally and does not upload images to a server.
 
-After choosing an image, drag inside the crop area to move it and use a corner handle to resize the selection. This crop editor works with touch on phones and tablets; use the full image or reopen the editor with the Crop button at any time.
+After choosing an image, drag inside the crop area to move it and use a corner handle to resize the selection. Keyboard users can focus a corner handle and use arrow keys to resize (Enter/Space adjusts diagonally); toggle **Move selection** and use arrow keys to move it. Hold Shift for larger keyboard steps, or Escape to stop moving. This crop editor works with touch on phones and tablets; use the full image or reopen the editor with the Crop button at any time.
 
 On phones and tablets, the pattern controls appear above the preview and thread legend. After generating a pattern, pinch the preview to zoom and drag to pan; the toolbar zoom controls are also available.

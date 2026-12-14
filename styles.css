@@ -185,6 +185,11 @@ button { cursor: pointer; }
 .crop-handle-ne { top: -15px; right: -15px; cursor: nesw-resize; }
 .crop-handle-sw { bottom: -15px; left: -15px; cursor: nesw-resize; }
 .crop-handle-se { right: -15px; bottom: -15px; cursor: nwse-resize; }
+.crop-handle:focus-visible, .crop-move-button:focus-visible { outline: 3px solid #252631; outline-offset: 3px; }
+.crop-keyboard-controls { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.crop-move-button { min-height: 36px; border: 1px solid #ddd9d1; border-radius: 7px; padding: 0 11px; color: var(--ink); background: white; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.crop-move-button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-dark); background: #f9f2ef; }
+.crop-keyboard-controls small { color: var(--muted); font-size: 10px; line-height: 1.5; }
 .crop-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
 .dimension-grid { display: grid; grid-template-columns: 1fr 18px 1fr; align-items: end; gap: 6px; }
@@ -350,6 +355,8 @@ button { cursor: pointer; }
   .panel-section { padding: 18px 16px; }
   .crop-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
   .crop-dialog-content { padding: 16px 14px; }
+  .crop-keyboard-controls { align-items: flex-start; }
+  .crop-move-button { min-height: 44px; }
   .crop-actions { flex-direction: column-reverse; }
   .crop-actions .button { width: 100%; min-height: 44px; }
   .generate-button { width: calc(100% - 32px); margin: 16px; }
