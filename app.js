@@ -58,7 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "keepRatio", "colorCount", "colorOutput", "generateButton", "emptyState",
     "canvasWrap", "patternCanvas", "patternTitle", "gridToggle", "symbolsToggle",
     "zoomOut", "zoomIn", "zoomOutput", "sizeStat", "colorStat", "stitchStat",
-    "legendCount", "legendList", "downloadButton", "printButton", "previewStage",
+    "legendCount", "legendList", "downloadButton", "printButton", "previewStage", "printPages",
     "cropDialog", "cropStage", "cropImage", "cropSelection", "closeCrop",
     "useFullImage", "applyCrop", "cropMoveButton"
   ].forEach(id => els[id] = document.getElementById(id));
@@ -162,6 +162,40 @@ document.addEventListener("DOMContentLoaded", () => {
     link.click();
   });
   els.printButton.addEventListener("click", () => window.print());
+  window.addEventListener("beforeprint", () => {
+    els.printPages.replaceChildren();
+    if (!patternData) return;
+
+    const columnsPerPage = 45;
+    const rowsPerPage = 55;
+    const cellSizeMm = 4;
+    const pageColumns = Math.ceil(patternData.width / columnsPerPage);
+    const pageRows = Math.ceil(patternData.height / rowsPerPage);
+
+    for (let row = 0; row < pageRows; row++) {
+      for (let column = 0; column < pageColumns; column++) {
+        const startX = column * columnsPerPage;
+        const startY = row * rowsPerPage;
+        const width = Math.min(columnsPerPage, patternData.width - startX);
+        const height = Math.min(rowsPerPage, patternData.height - startY);
+        const page = document.createElement("section");
+        page.className = "print-page";
+        const heading = document.createElement("p");
+        heading.textContent = `Pattern page ${row * pageColumns + column + 1} of ${pageColumns * pageRows} | Columns ${startX + 1}-${startX + width}, rows ${startY + 1}-${startY + height}`;
+        const canvas = document.createElement("canvas");
+        canvas.style.width = `${width * cellSizeMm}mm`;
+        canvas.style.height = `${height * cellSizeMm}mm`;
+        drawPatternCanvas(canvas, patternData, 20, showGrid, showSymbols, startX, startY, width, height);
+        page.append(heading, canvas);
+        els.printPages.appendChild(page);
+      }
+    }
+    document.body.classList.add("printing-pattern");
+  });
+  window.addEventListener("afterprint", () => {
+    document.body.classList.remove("printing-pattern");
+    els.printPages.replaceChildren();
+  });
 
   function loadImage(file) {
     if (!file || !file.type.startsWith("image/")) return;
@@ -687,14 +721,20 @@ function rgbToHex(rgb) {
 function drawPattern(pattern, zoomPercent, showGrid, showSymbols) {
   const canvas = document.getElementById("patternCanvas");
   const cell = Math.round(10 * zoomPercent / 100);
-  canvas.width = pattern.width * cell;
-  canvas.height = pattern.height * cell;
+  drawPatternCanvas(canvas, pattern, cell, showGrid, showSymbols, 0, 0, pattern.width, pattern.height);
+  document.getElementById("canvasWrap").style.width = `${canvas.width}px`;
+  document.getElementById("canvasWrap").style.height = `${canvas.height}px`;
+}
+
+function drawPatternCanvas(canvas, pattern, cell, showGrid, showSymbols, startX, startY, width, height) {
+  canvas.width = width * cell;
+  canvas.height = height * cell;
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
-  for (let y = 0; y < pattern.height; y++) {
-    for (let x = 0; x < pattern.width; x++) {
-      const index = pattern.grid[y * pattern.width + x];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = pattern.grid[(startY + y) * pattern.width + startX + x];
       const color = pattern.colors[index];
       ctx.fillStyle = color.hex;
       ctx.fillRect(x * cell, y * cell, cell, cell);
@@ -714,11 +754,11 @@ function drawPattern(pattern, zoomPercent, showGrid, showSymbols) {
     ctx.beginPath();
     ctx.strokeStyle = "rgba(45,45,45,.22)";
     ctx.lineWidth = 1;
-    for (let x = 0; x <= pattern.width; x++) {
+    for (let x = 0; x <= width; x++) {
       ctx.moveTo(x * cell + 0.5, 0);
       ctx.lineTo(x * cell + 0.5, canvas.height);
     }
-    for (let y = 0; y <= pattern.height; y++) {
+    for (let y = 0; y <= height; y++) {
       ctx.moveTo(0, y * cell + 0.5);
       ctx.lineTo(canvas.width, y * cell + 0.5);
     }
@@ -727,18 +767,18 @@ function drawPattern(pattern, zoomPercent, showGrid, showSymbols) {
     ctx.beginPath();
     ctx.strokeStyle = "rgba(45,45,45,.7)";
     ctx.lineWidth = 1.5;
-    for (let x = 0; x <= pattern.width; x += 10) {
+    for (let x = 0; x <= width; x++) {
+      if ((startX + x) % 10 !== 0) continue;
       ctx.moveTo(x * cell + 0.5, 0);
       ctx.lineTo(x * cell + 0.5, canvas.height);
     }
-    for (let y = 0; y <= pattern.height; y += 10) {
+    for (let y = 0; y <= height; y++) {
+      if ((startY + y) % 10 !== 0) continue;
       ctx.moveTo(0, y * cell + 0.5);
       ctx.lineTo(canvas.width, y * cell + 0.5);
     }
     ctx.stroke();
   }
-  document.getElementById("canvasWrap").style.width = `${canvas.width}px`;
-  document.getElementById("canvasWrap").style.height = `${canvas.height}px`;
 }
 
 function renderLegend(pattern) {

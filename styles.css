@@ -270,6 +270,7 @@ button { cursor: pointer; }
   margin: 0 auto;
 }
 #patternCanvas { display: block; image-rendering: pixelated; }
+.print-pages { display: none; }
 
 .pattern-footer { display: flex; align-items: center; border-top: 1px solid var(--line); background: white; }
 .status-stat { min-width: 120px; height: 38px; display: flex; flex-direction: column; justify-content: center; padding: 0 18px; border-right: 1px solid var(--line); }
@@ -380,11 +381,26 @@ button { cursor: pointer; }
   .upload-area { height: 92px; }
 }
 
+@page {
+  size: portrait;
+  margin: 10mm;
+}
+
 @media print {
   body { min-width: 0; background: white; }
-  .app-header, .control-panel, .legend-panel, .pattern-toolbar, .pattern-footer { display: none !important; }
+  .app-header, .control-panel, .pattern-toolbar, .pattern-footer { display: none !important; }
   .workspace { height: auto; display: block; overflow: visible; }
   .pattern-panel { display: block; }
   .preview-stage { min-height: 0; display: block; overflow: visible; padding: 0; background: white; }
-  .canvas-wrap { margin: 0 auto; box-shadow: none; }
+  .canvas-wrap { width: fit-content !important; max-width: 100%; height: auto !important; margin: 0 auto; box-shadow: none; }
+  #patternCanvas { width: auto; height: auto; max-width: calc(100% - 2px); max-height: 250mm; }
+  .printing-pattern .preview-stage { display: none; }
+  .print-pages { display: block; }
+  .print-page { break-inside: avoid; }
+  .print-page + .print-page { break-before: page; }
+  .print-page p { margin: 0 0 4mm; font-size: 11pt; }
+  .print-page canvas { display: block; image-rendering: pixelated; }
+  .legend-panel { overflow: visible; border: 0; break-before: page; }
+  .legend-item { break-inside: avoid; }
+  .legend-swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
