@@ -56,9 +56,13 @@ document.addEventListener("DOMContentLoaded", () => {
     "imageInput", "uploadArea", "fileInfo", "sourceThumbnail", "fileName", "fileSize", "editCrop",
     "removeImage", "widthInput", "heightInput", "widthRange", "widthOutput",
     "keepRatio", "colorCount", "colorOutput", "generateButton", "emptyState",
+    "chooseOwnedColors", "useOwnedColors", "ownedColorsSummary", "ownedColorsError", "ownedColorsStorageError",
+    "ownedColorsDialog", "ownedColorsTitle", "ownedColorsInstructions", "ownedColorsSearch",
+    "ownedColorsSelectionCount", "ownedColorsList", "ownedColorsNoResults", "closeOwnedColors",
+    "selectAllOwnedColors", "clearOwnedColors", "cancelOwnedColors", "saveOwnedColors",
     "canvasWrap", "patternCanvas", "patternTitle", "gridToggle", "symbolsToggle",
     "zoomOut", "zoomIn", "zoomOutput", "sizeStat", "colorStat", "stitchStat",
-    "legendCount", "legendList", "downloadButton", "printButton", "previewStage",
+    "legendCount", "legendList", "downloadButton", "printButton", "previewStage", "printPages",
     "cropDialog", "cropStage", "cropImage", "cropSelection", "closeCrop",
     "useFullImage", "applyCrop", "cropMoveButton"
   ].forEach(id => els[id] = document.getElementById(id));
@@ -72,6 +76,139 @@ document.addEventListener("DOMContentLoaded", () => {
   let zoom = 100;
   let showGrid = true;
   let showSymbols = true;
+  const ownedColors = { dmc: new Set(), generic: new Set() };
+  const ownedColorsStorageKey = "cross-sticher-owned-colors";
+
+  function colorKey(color) {
+    return `${color.code}|${color.hex.toUpperCase()}`;
+  }
+
+  function currentPaletteMode() {
+    return document.querySelector('input[name="palette"]:checked').value;
+  }
+
+  function paletteFor(mode) {
+    return mode === "dmc" ? dmcPalette : genericPalette;
+  }
+
+  function updateOwnedColorsSummary() {
+    const mode = currentPaletteMode();
+    const count = paletteFor(mode).filter(color => ownedColors[mode].has(colorKey(color))).length;
+    els.ownedColorsSummary.textContent = `${count} ${mode === "dmc" ? "DMC" : "generic"} colors selected.`;
+    els.ownedColorsError.textContent = els.useOwnedColors.checked && count === 0
+      ? "Select at least one color before generating a pattern."
+      : "";
+  }
+
+  function saveOwnedColors() {
+    try {
+      localStorage.setItem(ownedColorsStorageKey, JSON.stringify({
+        dmc: [...ownedColors.dmc],
+        generic: [...ownedColors.generic],
+        enabled: els.useOwnedColors.checked,
+        palette: currentPaletteMode()
+      }));
+      els.ownedColorsStorageError.textContent = "";
+    } catch (error) {
+      console.error("Could not save owned colors:", error);
+      els.ownedColorsStorageError.textContent = "Could not save your colors in this browser; they will be lost on reload.";
+    }
+  }
+
+  try {
+    const saved = localStorage.getItem(ownedColorsStorageKey);
+    if (saved !== null) {
+      const data = JSON.parse(saved);
+      if (!data || !Array.isArray(data.dmc) || !Array.isArray(data.generic) ||
+          !data.dmc.every(key => typeof key === "string") ||
+          !data.generic.every(key => typeof key === "string") || typeof data.enabled !== "boolean" ||
+          !["dmc", "generic"].includes(data.palette)) {
+        throw new Error("Invalid saved color selection");
+      }
+      ownedColors.dmc = new Set(data.dmc);
+      ownedColors.generic = new Set(data.generic);
+      els.useOwnedColors.checked = data.enabled;
+      document.querySelector(`input[name="palette"][value="${data.palette}"]`).checked = true;
+    }
+  } catch (error) {
+    console.error("Could not load owned colors:", error);
+    els.ownedColorsStorageError.textContent = "Could not load your saved colors. Check your browser storage settings or save a new selection.";
+  }
+  updateOwnedColorsSummary();
+
+  document.querySelectorAll('input[name="palette"]').forEach(input => {
+    input.addEventListener("change", () => {
+      updateOwnedColorsSummary();
+      saveOwnedColors();
+    });
+  });
+  els.useOwnedColors.addEventListener("change", () => {
+    updateOwnedColorsSummary();
+    saveOwnedColors();
+  });
+  els.chooseOwnedColors.addEventListener("click", () => {
+    const mode = currentPaletteMode();
+    els.ownedColorsTitle.textContent = mode === "dmc" ? "Choose my DMC colors" : "Choose my generic colors";
+    els.ownedColorsInstructions.textContent = "Select the colors you have. Enable “Use only my colors” to limit pattern generation to this selection.";
+    els.ownedColorsSearch.value = "";
+    els.ownedColorsList.replaceChildren();
+    for (const color of paletteFor(mode)) {
+      const label = document.createElement("label");
+      label.className = "owned-color-option";
+      label.dataset.search = `${color.code} ${color.name} ${color.hex}`.toLowerCase();
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = colorKey(color);
+      checkbox.checked = ownedColors[mode].has(checkbox.value);
+      const swatch = document.createElement("span");
+      swatch.className = "owned-color-swatch";
+      swatch.style.backgroundColor = color.hex;
+      swatch.setAttribute("aria-hidden", "true");
+      const details = document.createElement("span");
+      details.className = "owned-color-details";
+      const name = document.createElement("span");
+      name.textContent = `${color.code} · ${color.name}`;
+      const hex = document.createElement("small");
+      hex.textContent = color.hex.toUpperCase();
+      details.append(name, hex);
+      label.append(checkbox, swatch, details);
+      els.ownedColorsList.appendChild(label);
+    }
+    updateOwnedColorsSelectionCount();
+    els.ownedColorsNoResults.hidden = true;
+    els.ownedColorsDialog.showModal();
+    els.ownedColorsSearch.focus();
+  });
+  function updateOwnedColorsSelectionCount() {
+    const count = els.ownedColorsList.querySelectorAll('input:checked').length;
+    els.ownedColorsSelectionCount.textContent = `${count} selected`;
+  }
+  els.ownedColorsList.addEventListener("change", updateOwnedColorsSelectionCount);
+  els.ownedColorsSearch.addEventListener("input", () => {
+    const query = els.ownedColorsSearch.value.trim().toLowerCase();
+    let visible = 0;
+    els.ownedColorsList.querySelectorAll(".owned-color-option").forEach(label => {
+      label.hidden = !label.dataset.search.includes(query);
+      if (!label.hidden) visible++;
+    });
+    els.ownedColorsNoResults.hidden = visible > 0;
+  });
+  function setAllOwnedColors(checked) {
+    els.ownedColorsList.querySelectorAll("input").forEach(input => { input.checked = checked; });
+    updateOwnedColorsSelectionCount();
+  }
+  els.selectAllOwnedColors.addEventListener("click", () => setAllOwnedColors(true));
+  els.clearOwnedColors.addEventListener("click", () => setAllOwnedColors(false));
+  els.closeOwnedColors.addEventListener("click", () => els.ownedColorsDialog.close());
+  els.cancelOwnedColors.addEventListener("click", () => els.ownedColorsDialog.close());
+  els.saveOwnedColors.addEventListener("click", () => {
+    ownedColors[currentPaletteMode()] = new Set(
+      Array.from(els.ownedColorsList.querySelectorAll("input:checked"), input => input.value)
+    );
+    updateOwnedColorsSummary();
+    saveOwnedColors();
+    els.ownedColorsDialog.close();
+  });
 
   els.imageInput.addEventListener("change", event => loadImage(event.target.files[0]));
   els.editCrop.addEventListener("click", () => openCropEditor());
@@ -162,6 +299,40 @@ document.addEventListener("DOMContentLoaded", () => {
     link.click();
   });
   els.printButton.addEventListener("click", () => window.print());
+  window.addEventListener("beforeprint", () => {
+    els.printPages.replaceChildren();
+    if (!patternData) return;
+
+    const columnsPerPage = 45;
+    const rowsPerPage = 55;
+    const cellSizeMm = 4;
+    const pageColumns = Math.ceil(patternData.width / columnsPerPage);
+    const pageRows = Math.ceil(patternData.height / rowsPerPage);
+
+    for (let row = 0; row < pageRows; row++) {
+      for (let column = 0; column < pageColumns; column++) {
+        const startX = column * columnsPerPage;
+        const startY = row * rowsPerPage;
+        const width = Math.min(columnsPerPage, patternData.width - startX);
+        const height = Math.min(rowsPerPage, patternData.height - startY);
+        const page = document.createElement("section");
+        page.className = "print-page";
+        const heading = document.createElement("p");
+        heading.textContent = `Pattern page ${row * pageColumns + column + 1} of ${pageColumns * pageRows} | Columns ${startX + 1}-${startX + width}, rows ${startY + 1}-${startY + height}`;
+        const canvas = document.createElement("canvas");
+        canvas.style.width = `${width * cellSizeMm}mm`;
+        canvas.style.height = `${height * cellSizeMm}mm`;
+        drawPatternCanvas(canvas, patternData, 20, showGrid, showSymbols, startX, startY, width, height);
+        page.append(heading, canvas);
+        els.printPages.appendChild(page);
+      }
+    }
+    document.body.classList.add("printing-pattern");
+  });
+  window.addEventListener("afterprint", () => {
+    document.body.classList.remove("printing-pattern");
+    els.printPages.replaceChildren();
+  });
 
   function loadImage(file) {
     if (!file || !file.type.startsWith("image/")) return;
@@ -352,11 +523,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!sourceImage) return;
     const width = clamp(Number(els.widthInput.value), 10, 250);
     const height = clamp(Number(els.heightInput.value), 10, 250);
-    const colorCount = Number(els.colorCount.value);
-    const paletteMode = document.querySelector('input[name="palette"]:checked').value;
+    const paletteMode = currentPaletteMode();
+    const availablePalette = paletteFor(paletteMode);
+    const palette = els.useOwnedColors.checked
+      ? availablePalette.filter(color => ownedColors[paletteMode].has(colorKey(color)))
+      : availablePalette;
+    if (els.useOwnedColors.checked && palette.length === 0) {
+      updateOwnedColorsSummary();
+      els.chooseOwnedColors.focus();
+      return;
+    }
+    const colorCount = els.useOwnedColors.checked
+      ? Math.min(Number(els.colorCount.value), palette.length)
+      : Number(els.colorCount.value);
     const pixels = samplePixels(sourceImage, width, height);
-    const palette = paletteMode === "dmc" ? dmcPalette : genericPalette;
-    const result = quantizePixels(pixels, width, height, colorCount, palette, paletteMode === "dmc");
+    const result = quantizePixels(pixels, width, height, colorCount, palette, paletteMode === "dmc" || els.useOwnedColors.checked);
 
     patternData = result;
     els.emptyState.hidden = true;
@@ -687,14 +868,20 @@ function rgbToHex(rgb) {
 function drawPattern(pattern, zoomPercent, showGrid, showSymbols) {
   const canvas = document.getElementById("patternCanvas");
   const cell = Math.round(10 * zoomPercent / 100);
-  canvas.width = pattern.width * cell;
-  canvas.height = pattern.height * cell;
+  drawPatternCanvas(canvas, pattern, cell, showGrid, showSymbols, 0, 0, pattern.width, pattern.height);
+  document.getElementById("canvasWrap").style.width = `${canvas.width}px`;
+  document.getElementById("canvasWrap").style.height = `${canvas.height}px`;
+}
+
+function drawPatternCanvas(canvas, pattern, cell, showGrid, showSymbols, startX, startY, width, height) {
+  canvas.width = width * cell;
+  canvas.height = height * cell;
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
-  for (let y = 0; y < pattern.height; y++) {
-    for (let x = 0; x < pattern.width; x++) {
-      const index = pattern.grid[y * pattern.width + x];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = pattern.grid[(startY + y) * pattern.width + startX + x];
       const color = pattern.colors[index];
       ctx.fillStyle = color.hex;
       ctx.fillRect(x * cell, y * cell, cell, cell);
@@ -714,11 +901,11 @@ function drawPattern(pattern, zoomPercent, showGrid, showSymbols) {
     ctx.beginPath();
     ctx.strokeStyle = "rgba(45,45,45,.22)";
     ctx.lineWidth = 1;
-    for (let x = 0; x <= pattern.width; x++) {
+    for (let x = 0; x <= width; x++) {
       ctx.moveTo(x * cell + 0.5, 0);
       ctx.lineTo(x * cell + 0.5, canvas.height);
     }
-    for (let y = 0; y <= pattern.height; y++) {
+    for (let y = 0; y <= height; y++) {
       ctx.moveTo(0, y * cell + 0.5);
       ctx.lineTo(canvas.width, y * cell + 0.5);
     }
@@ -727,18 +914,18 @@ function drawPattern(pattern, zoomPercent, showGrid, showSymbols) {
     ctx.beginPath();
     ctx.strokeStyle = "rgba(45,45,45,.7)";
     ctx.lineWidth = 1.5;
-    for (let x = 0; x <= pattern.width; x += 10) {
+    for (let x = 0; x <= width; x++) {
+      if ((startX + x) % 10 !== 0) continue;
       ctx.moveTo(x * cell + 0.5, 0);
       ctx.lineTo(x * cell + 0.5, canvas.height);
     }
-    for (let y = 0; y <= pattern.height; y += 10) {
+    for (let y = 0; y <= height; y++) {
+      if ((startY + y) % 10 !== 0) continue;
       ctx.moveTo(0, y * cell + 0.5);
       ctx.lineTo(canvas.width, y * cell + 0.5);
     }
     ctx.stroke();
   }
-  document.getElementById("canvasWrap").style.width = `${canvas.width}px`;
-  document.getElementById("canvasWrap").style.height = `${canvas.height}px`;
 }
 
 function renderLegend(pattern) {
