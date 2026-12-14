@@ -53,15 +53,20 @@ const els = {};
 
 document.addEventListener("DOMContentLoaded", () => {
   [
-    "imageInput", "uploadArea", "fileInfo", "sourceThumbnail", "fileName", "fileSize",
+    "imageInput", "uploadArea", "fileInfo", "sourceThumbnail", "fileName", "fileSize", "editCrop",
     "removeImage", "widthInput", "heightInput", "widthRange", "widthOutput",
     "keepRatio", "colorCount", "colorOutput", "generateButton", "emptyState",
     "canvasWrap", "patternCanvas", "patternTitle", "gridToggle", "symbolsToggle",
     "zoomOut", "zoomIn", "zoomOutput", "sizeStat", "colorStat", "stitchStat",
-    "legendCount", "legendList", "downloadButton", "printButton", "previewStage"
+    "legendCount", "legendList", "downloadButton", "printButton", "previewStage",
+    "cropDialog", "cropStage", "cropImage", "cropSelection", "closeCrop",
+    "useFullImage", "applyCrop", "cropMoveButton"
   ].forEach(id => els[id] = document.getElementById(id));
 
   let sourceImage = null;
+  let originalImage = null;
+  let cropRect = { x: 0, y: 0, width: 1, height: 1 };
+  let cropDrag = null;
   let sourceRatio = 1;
   let patternData = null;
   let zoom = 100;
@@ -69,8 +74,28 @@ document.addEventListener("DOMContentLoaded", () => {
   let showSymbols = true;
 
   els.imageInput.addEventListener("change", event => loadImage(event.target.files[0]));
+  els.editCrop.addEventListener("click", () => openCropEditor());
+  els.closeCrop.addEventListener("click", () => els.cropDialog.close());
+  els.useFullImage.addEventListener("click", () => {
+    cropRect = { x: 0, y: 0, width: 1, height: 1 };
+    applySelectedCrop();
+  });
+  els.cropMoveButton.addEventListener("click", () => {
+    const isPressed = els.cropMoveButton.getAttribute("aria-pressed") === "true";
+    els.cropMoveButton.setAttribute("aria-pressed", String(!isPressed));
+  });
+  els.applyCrop.addEventListener("click", applySelectedCrop);
+  els.cropDialog.addEventListener("click", event => {
+    if (event.target === els.cropDialog) els.cropDialog.close();
+  });
+  window.addEventListener("resize", () => {
+    if (els.cropDialog.open) resizeCropStage();
+  });
+  setupCropInteraction();
   els.removeImage.addEventListener("click", () => {
     sourceImage = null;
+    originalImage = null;
+    cropRect = { x: 0, y: 0, width: 1, height: 1 };
     patternData = null;
     els.imageInput.value = "";
     els.uploadArea.hidden = false;
@@ -144,7 +169,9 @@ document.addEventListener("DOMContentLoaded", () => {
     reader.onload = event => {
       const image = new Image();
       image.onload = () => {
+        originalImage = image;
         sourceImage = image;
+        cropRect = { x: 0, y: 0, width: 1, height: 1 };
         sourceRatio = image.naturalWidth / image.naturalHeight;
         els.sourceThumbnail.src = event.target.result;
         els.fileName.textContent = file.name;
@@ -155,10 +182,170 @@ document.addEventListener("DOMContentLoaded", () => {
         els.patternTitle.textContent = file.name.replace(/\.[^.]+$/, "") || "Untitled pattern";
         const width = clamp(Number(els.widthInput.value), 10, 250);
         els.heightInput.value = clamp(Math.round(width / sourceRatio), 10, 250);
+        openCropEditor();
       };
       image.src = event.target.result;
     };
     reader.readAsDataURL(file);
+  }
+
+  function openCropEditor() {
+    if (!originalImage) return;
+    if (!els.cropDialog.open) els.cropDialog.showModal();
+    els.cropImage.src = originalImage.src;
+    resizeCropStage();
+    renderCropSelection();
+  }
+
+  function resizeCropStage() {
+    if (!originalImage) return;
+    const availableWidth = Math.max(1, Math.min(els.cropStage.parentElement.clientWidth, 720));
+    const availableHeight = Math.min(window.innerHeight * 0.55, 500);
+    const scale = Math.min(availableWidth / originalImage.naturalWidth, availableHeight / originalImage.naturalHeight, 1);
+    els.cropStage.style.width = `${Math.max(1, originalImage.naturalWidth * scale)}px`;
+    els.cropStage.style.height = `${Math.max(1, originalImage.naturalHeight * scale)}px`;
+  }
+
+  function renderCropSelection() {
+    els.cropSelection.style.left = `${cropRect.x * 100}%`;
+    els.cropSelection.style.top = `${cropRect.y * 100}%`;
+    els.cropSelection.style.width = `${cropRect.width * 100}%`;
+    els.cropSelection.style.height = `${cropRect.height * 100}%`;
+  }
+
+  function setupCropInteraction() {
+    els.cropStage.addEventListener("keydown", event => {
+      const handle = event.target.closest("[data-handle]");
+      if (!handle) return;
+
+      const step = event.shiftKey ? 0.05 : 0.01;
+      let dx = 0;
+      let dy = 0;
+      if (event.key === "ArrowLeft") dx = -step;
+      else if (event.key === "ArrowRight") dx = step;
+      else if (event.key === "ArrowUp") dy = -step;
+      else if (event.key === "ArrowDown") dy = step;
+      else if (event.key === "Enter" || event.key === " ") {
+        dx = handle.dataset.handle.includes("w") ? -step : step;
+        dy = handle.dataset.handle.includes("n") ? -step : step;
+      } else return;
+
+      event.preventDefault();
+      resizeCropFromHandle(handle.dataset.handle, dx, dy);
+      renderCropSelection();
+    });
+
+    els.cropMoveButton.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        els.cropMoveButton.setAttribute("aria-pressed", "false");
+        event.preventDefault();
+        return;
+      }
+      if (els.cropMoveButton.getAttribute("aria-pressed") !== "true") return;
+
+      const step = event.shiftKey ? 0.05 : 0.01;
+      const offsets = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step]
+      }[event.key];
+      if (!offsets) return;
+      event.preventDefault();
+      cropRect.x = clamp(cropRect.x + offsets[0], 0, 1 - cropRect.width);
+      cropRect.y = clamp(cropRect.y + offsets[1], 0, 1 - cropRect.height);
+      renderCropSelection();
+    });
+
+    els.cropStage.addEventListener("pointerdown", event => {
+      if (!originalImage || event.button !== 0) return;
+      const handle = event.target.closest("[data-handle]");
+      const bounds = els.cropStage.getBoundingClientRect();
+      cropDrag = {
+        pointerId: event.pointerId,
+        mode: handle ? "resize" : (els.cropSelection.contains(event.target) ? "move" : "draw"),
+        handle: handle ? handle.dataset.handle : "",
+        startX: clamp((event.clientX - bounds.left) / bounds.width, 0, 1),
+        startY: clamp((event.clientY - bounds.top) / bounds.height, 0, 1),
+        rect: { ...cropRect }
+      };
+      els.cropStage.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+
+    els.cropStage.addEventListener("pointermove", event => {
+      if (!cropDrag || cropDrag.pointerId !== event.pointerId) return;
+      const bounds = els.cropStage.getBoundingClientRect();
+      const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
+      const y = clamp((event.clientY - bounds.top) / bounds.height, 0, 1);
+      const dx = x - cropDrag.startX;
+      const dy = y - cropDrag.startY;
+      const start = cropDrag.rect;
+
+      if (cropDrag.mode === "move") {
+        cropRect.x = clamp(start.x + dx, 0, 1 - start.width);
+        cropRect.y = clamp(start.y + dy, 0, 1 - start.height);
+      } else if (cropDrag.mode === "draw") {
+        cropRect = {
+          x: Math.min(cropDrag.startX, x),
+          y: Math.min(cropDrag.startY, y),
+          width: Math.abs(dx),
+          height: Math.abs(dy)
+        };
+      } else resizeCropFromHandle(cropDrag.handle, dx, dy, start);
+      renderCropSelection();
+    });
+
+    const finishCropDrag = event => {
+      if (!cropDrag || cropDrag.pointerId !== event.pointerId) return;
+      if (cropDrag.mode === "draw" && (cropRect.width < 0.01 || cropRect.height < 0.01)) {
+        cropRect = cropDrag.rect;
+        renderCropSelection();
+      }
+      cropDrag = null;
+      if (els.cropStage.hasPointerCapture(event.pointerId)) els.cropStage.releasePointerCapture(event.pointerId);
+    };
+    els.cropStage.addEventListener("pointerup", finishCropDrag);
+    els.cropStage.addEventListener("pointercancel", finishCropDrag);
+  }
+
+  function resizeCropFromHandle(handle, dx, dy, start = cropRect) {
+    const bounds = els.cropStage.getBoundingClientRect();
+    const right = start.x + start.width;
+    const bottom = start.y + start.height;
+    const minSizeX = Math.min(0.05, 32 / bounds.width, start.width);
+    const minSizeY = Math.min(0.05, 32 / bounds.height, start.height);
+    const isLeft = handle.includes("w");
+    const isTop = handle.includes("n");
+    const left = isLeft ? clamp(start.x + dx, 0, right - minSizeX) : start.x;
+    const nextRight = isLeft ? right : clamp(right + dx, left + minSizeX, 1);
+    const top = isTop ? clamp(start.y + dy, 0, bottom - minSizeY) : start.y;
+    const nextBottom = isTop ? bottom : clamp(bottom + dy, top + minSizeY, 1);
+    cropRect = { x: left, y: top, width: nextRight - left, height: nextBottom - top };
+  }
+
+  function applySelectedCrop() {
+    if (!originalImage) return;
+    const canvas = document.createElement("canvas");
+    const left = Math.round(cropRect.x * originalImage.naturalWidth);
+    const top = Math.round(cropRect.y * originalImage.naturalHeight);
+    canvas.width = Math.max(1, Math.round(cropRect.width * originalImage.naturalWidth));
+    canvas.height = Math.max(1, Math.round(cropRect.height * originalImage.naturalHeight));
+    canvas.getContext("2d").drawImage(
+      originalImage, left, top, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height
+    );
+    const croppedImage = new Image();
+    croppedImage.onload = () => {
+      sourceImage = croppedImage;
+      sourceRatio = croppedImage.naturalWidth / croppedImage.naturalHeight;
+      els.sourceThumbnail.src = canvas.toDataURL("image/png");
+      const width = clamp(Number(els.widthInput.value), 10, 250);
+      if (els.keepRatio.checked) {
+        els.heightInput.value = clamp(Math.round(width / sourceRatio), 10, 250);
+      }
+      els.cropDialog.close();
+    };
+    croppedImage.src = canvas.toDataURL("image/png");
   }
 
   function generatePattern() {
