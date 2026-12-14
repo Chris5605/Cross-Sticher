@@ -184,19 +184,64 @@ document.addEventListener("DOMContentLoaded", () => {
     els.previewStage.focus({ preventScroll: true });
   }
 
-  function setZoom(next) {
+  function setZoom(next, redraw = true) {
     zoom = clamp(next, 50, 200);
     els.zoomOutput.value = `${zoom}%`;
     els.zoomOutput.textContent = `${zoom}%`;
-    if (patternData) drawPattern(patternData, zoom, showGrid, showSymbols);
+    if (patternData && redraw) drawPattern(patternData, zoom, showGrid, showSymbols);
   }
 
   function setupPreviewNavigation() {
     let dragging = false;
+    let dragPointerId = null;
     let startX = 0;
     let startY = 0;
     let startScrollLeft = 0;
     let startScrollTop = 0;
+    let pinchStartDistance = 0;
+    let pinchStartZoom = zoom;
+    const activeTouches = new Map();
+
+    function getPinchState() {
+      const points = Array.from(activeTouches.values()).slice(0, 2);
+      if (points.length < 2) return null;
+      return {
+        distance: Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y),
+        x: (points[0].x + points[1].x) / 2,
+        y: (points[0].y + points[1].y) / 2
+      };
+    }
+
+    function startPinch() {
+      const pinch = getPinchState();
+      if (!pinch) return;
+      pinchStartDistance = Math.max(pinch.distance, 1);
+      pinchStartZoom = zoom;
+    }
+
+    function zoomAtPinch(pinch) {
+      const nextZoom = clamp(Math.round((pinchStartZoom * pinch.distance / pinchStartDistance) / 5) * 5, 50, 200);
+      if (nextZoom === zoom) return;
+
+      const previousCell = Math.round(10 * zoom / 100);
+      const nextCell = Math.round(10 * nextZoom / 100);
+      if (nextCell === previousCell) {
+        setZoom(nextZoom, false);
+        return;
+      }
+
+      const oldBounds = els.canvasWrap.getBoundingClientRect();
+      const scale = nextCell / previousCell;
+      const targetLeft = pinch.x - (pinch.x - oldBounds.left) * scale;
+      const targetTop = pinch.y - (pinch.y - oldBounds.top) * scale;
+      setZoom(nextZoom);
+
+      requestAnimationFrame(() => {
+        const newBounds = els.canvasWrap.getBoundingClientRect();
+        els.previewStage.scrollLeft += newBounds.left - targetLeft;
+        els.previewStage.scrollTop += newBounds.top - targetTop;
+      });
+    }
 
     els.previewStage.addEventListener("wheel", event => {
       if (!patternData || (!event.ctrlKey && !event.metaKey)) return;
@@ -239,33 +284,82 @@ document.addEventListener("DOMContentLoaded", () => {
 
     els.previewStage.addEventListener("pointerdown", event => {
       if (!patternData || event.button !== 0) return;
-      dragging = true;
       els.previewStage.focus({ preventScroll: true });
-      startX = event.clientX;
-      startY = event.clientY;
-      startScrollLeft = els.previewStage.scrollLeft;
-      startScrollTop = els.previewStage.scrollTop;
-      els.previewStage.classList.add("is-dragging");
+
+      if (event.pointerType === "touch") {
+        activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      }
+
+      if (activeTouches.size >= 2) {
+        dragging = false;
+        dragPointerId = null;
+        els.previewStage.classList.remove("is-dragging");
+        startPinch();
+      } else {
+        dragging = true;
+        dragPointerId = event.pointerId;
+        startX = event.clientX;
+        startY = event.clientY;
+        startScrollLeft = els.previewStage.scrollLeft;
+        startScrollTop = els.previewStage.scrollTop;
+        els.previewStage.classList.add("is-dragging");
+      }
+
       els.previewStage.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
 
     els.previewStage.addEventListener("pointermove", event => {
-      if (!dragging) return;
+      if (event.pointerType === "touch" && activeTouches.has(event.pointerId)) {
+        activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        const pinch = getPinchState();
+        if (pinch) {
+          zoomAtPinch(pinch);
+          return;
+        }
+      }
+
+      if (!dragging || dragPointerId !== event.pointerId) return;
       els.previewStage.scrollLeft = startScrollLeft - (event.clientX - startX);
       els.previewStage.scrollTop = startScrollTop - (event.clientY - startY);
     });
 
-    const stopDragging = event => {
-      if (!dragging) return;
+    const finishPointer = event => {
+      if (event.pointerType === "touch" && activeTouches.has(event.pointerId)) {
+        activeTouches.delete(event.pointerId);
+        if (els.previewStage.hasPointerCapture(event.pointerId)) {
+          els.previewStage.releasePointerCapture(event.pointerId);
+        }
+
+        if (activeTouches.size >= 2) {
+          startPinch();
+        } else if (activeTouches.size === 1) {
+          const [pointerId, point] = Array.from(activeTouches.entries())[0];
+          dragging = true;
+          dragPointerId = pointerId;
+          startX = point.x;
+          startY = point.y;
+          startScrollLeft = els.previewStage.scrollLeft;
+          startScrollTop = els.previewStage.scrollTop;
+          els.previewStage.classList.add("is-dragging");
+        } else {
+          dragging = false;
+          dragPointerId = null;
+          els.previewStage.classList.remove("is-dragging");
+        }
+        return;
+      }
+
+      if (dragPointerId !== event.pointerId) return;
       dragging = false;
+      dragPointerId = null;
       els.previewStage.classList.remove("is-dragging");
       if (els.previewStage.hasPointerCapture(event.pointerId)) {
         els.previewStage.releasePointerCapture(event.pointerId);
       }
     };
-    els.previewStage.addEventListener("pointerup", stopDragging);
-    els.previewStage.addEventListener("pointercancel", stopDragging);
+    els.previewStage.addEventListener("pointerup", finishPointer);
+    els.previewStage.addEventListener("pointercancel", finishPointer);
   }
 });
 
